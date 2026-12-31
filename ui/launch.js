@@ -12,6 +12,7 @@ export function createLauncher(request, open, onState) {
     onState("opening");
     pending = Promise.resolve().then(async () => {
       try {
+        if (!valid()) return;
         const { serviceId, relativePath } = await request();
         if (!valid()) return;
         await open(serviceId, relativePath);

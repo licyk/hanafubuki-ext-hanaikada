@@ -65,9 +65,21 @@ test("deactivation before a delayed response invalidates the opening intent", as
     (state) => states.push(state),
   );
   const pending = launcher.setActive(true);
+  await Promise.resolve(); // the request is now in flight
   launcher.setActive(false);
   resolve({ serviceId: "old", relativePath: "/" });
   await pending;
   assert.deepEqual(calls, []);
   assert.deepEqual(states, ["opening"]);
+});
+
+test("revoked activation never sends an open request that has not started yet", async () => {
+  const launcher = createLauncher(
+    () => { assert.fail("request must not start"); },
+    () => { assert.fail("must not open"); },
+    () => {},
+  );
+  const pending = launcher.setActive(true);
+  launcher.setActive(false);
+  await pending;
 });
