@@ -1,0 +1,82 @@
+[
+  {
+    "key": "watchInterval",
+    "kind": "number",
+    "default": 30,
+    "min": 0,
+    "max": 300,
+    "label": {
+      "kind": "literal",
+      "text": {
+        "en": "Image check interval (seconds)",
+        "zh": "图像检查间隔（秒）"
+      }
+    },
+    "help": {
+      "kind": "literal",
+      "text": {
+        "en": "0 disables image-directory polling. Instance registration still follows host events.",
+        "zh": "0 关闭图像目录轮询；实例登记仍实时跟随宿主事件。"
+      }
+    }
+  },
+  {
+    "key": "thumbnailCacheMb",
+    "kind": "number",
+    "default": 2048,
+    "min": 16,
+    "max": 16384,
+    "label": {
+      "kind": "literal",
+      "text": {
+        "en": "Thumbnail cache (MiB)",
+        "zh": "缩略图缓存（MiB）"
+      }
+    },
+    "help": {
+      "kind": "literal",
+      "text": {
+        "en": "Maximum size of the disposable thumbnail cache.",
+        "zh": "可重新生成的缩略图缓存大小上限。"
+      }
+    }
+  },
+  {
+    "key": "pregenerateThumbnails",
+    "kind": "boolean",
+    "default": true,
+    "label": {
+      "kind": "literal",
+      "text": {
+        "en": "Pre-generate thumbnails",
+        "zh": "预生成缩略图"
+      }
+    },
+    "help": {
+      "kind": "literal",
+      "text": {
+        "en": "Generate previews in the background after indexing images.",
+        "zh": "后台索引图像后预生成缩略图。"
+      }
+    }
+  },
+  {
+    "key": "deleteToTrash",
+    "kind": "boolean",
+    "default": true,
+    "label": {
+      "kind": "literal",
+      "text": {
+        "en": "Move deleted images to trash",
+        "zh": "将删除的图像移至回收站"
+      }
+    },
+    "help": {
+      "kind": "literal",
+      "text": {
+        "en": "Removing an instance from tracking never deletes its images. This applies only to deletion requested in the gallery.",
+        "zh": "移除实例的追踪记录不会删除图片。此选项仅影响在花筏中手动删除的图像。"
+      }
+    }
+  }
+]
