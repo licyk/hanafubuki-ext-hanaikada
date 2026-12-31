@@ -1,17 +1,18 @@
-"""Own one embedded application and reconcile its roots from public host events."""
+"""Own the independent gallery and reconcile its roots from the v2 Host Bridge."""
 
 from __future__ import annotations
 
+import logging
 import secrets
+import signal
 import threading
 from pathlib import Path
 from urllib.parse import quote
 
-from hanafubuki_extension import INVALID_PARAMS, REQUEST_FAILED, Handler, RpcError, run_guest
+from bridge import RECONCILE_INTERVAL, ProtectedApp, project_instances, watch_events
+from hanafubuki_sdk import HostClient
 from hanaikada import HanaikadaServer, ImageRoot
 from roots import image_roots, tracked_types
-
-RECONCILE_INTERVAL = 30
 
 
 def settings_overrides(values: dict) -> dict:
@@ -28,60 +29,78 @@ def settings_overrides(values: dict) -> dict:
 def gallery_path(token: str, instance_id: str | None) -> str:
     if instance_id is None:
         return f"/#/browse?root=*&token={quote(token, safe='')}"
-    # A scoped, unfiltered search shows the actual indexed images across every root
-    # of this instance, instead of Browse's combined list of folders.
     return f"/?scope={quote(instance_id, safe='')}#/search?token={quote(token, safe='')}"
 
 
-class Gallery(Handler):
-    def __init__(self) -> None:
+class Gallery(ProtectedApp):
+    def __init__(self, host: HostClient | None = None) -> None:
+        super().__init__(host)
         self.server: HanaikadaServer | None = None
-        self.service_id: str | None = None
         self.token: str | None = None
         self.roots: tuple[ImageRoot, ...] = ()
         self.overrides: dict = {}
         self.lock = threading.Lock()
         self.pending = threading.Event()
         self.stopping = threading.Event()
-        self.ready = threading.Event()
         self.worker: threading.Thread | None = None
+        self.events: threading.Thread | None = None
 
-    def activate(self, host, state=None):
-        host.events_subscribe({"topics": ["instance", "settings"]})
-        data_dir = Path(host.storage_path()["path"]) / "gallery"
+        @self.route("/entry", "GET")
+        def entry(query: dict, _host: HostClient) -> dict:
+            scope = query.get("instanceId")
+            if set(query) - {"instanceId"} or (
+                scope is not None
+                and (
+                    not scope or len(scope) > 512 or any(ord(char) < 32 or ord(char) == 127 for char in scope)
+                )
+            ):
+                raise ValueError("invalid scope")
+            return self.entry(scope)
+
+        @self.route("/reconcile")
+        def reconcile(_payload: dict, _host: HostClient) -> dict:
+            self.pending.set()
+            return {"ok": True}
+
+    def start_worker(self):
+        data_dir = Path(self.host.data_dir) / "gallery"
         self.pending.set()
-        self.worker = threading.Thread(
-            target=self._run, args=(host, data_dir), name="hanaikada-sync", daemon=True
+        self.worker = threading.Thread(target=self._run, args=(data_dir,), name="hanaikada-sync", daemon=True)
+        self.events = threading.Thread(
+            target=watch_events,
+            args=(self.host, self.pending, self.stopping),
+            name="hanaikada-events",
+            daemon=True,
         )
         self.worker.start()
+        self.events.start()
 
-    def notification(self, host, method, params):
-        if method == "event" and params.get("topic") in ("instance", "settings"):
-            self.pending.set()
-
-    def _run(self, host, data_dir: Path):
+    def _run(self, data_dir: Path):
         last_error = None
-        while not self.stopping.is_set():
-            self.pending.wait(RECONCILE_INTERVAL)
-            self.pending.clear()
-            if self.stopping.is_set():
-                break
-            try:
-                self.reconcile(host, data_dir)
-                last_error = None
-            except Exception as error:  # noqa: BLE001 - a later snapshot retries any transient failure
-                # The last good roots remain on a transient host or I/O error. Do not log URLs
-                # or returned provider data; they may contain the access credential.
-                kind = type(error).__name__
-                if kind != last_error:
-                    host.log("warn", f"Hanaikada synchronization failed ({kind}); retrying")
-                    last_error = kind
+        try:
+            while not self.stopping.is_set():
+                self.pending.wait(RECONCILE_INTERVAL)
+                self.pending.clear()
+                if self.stopping.is_set():
+                    break
+                try:
+                    self.reconcile(data_dir)
+                    last_error = None
+                except Exception as error:  # noqa: BLE001 - retain last good snapshot and retry
+                    kind = type(error).__name__
+                    if kind != last_error:
+                        logging.getLogger(__name__).warning("Hanaikada synchronization failed (%s); retrying", kind)
+                        last_error = kind
+        finally:
+            self._close_service()
 
-    def reconcile(self, host, data_dir: Path):
-        values = host.settings_get()["values"]
+    def reconcile(self, data_dir: Path):
+        values = self.host.get_settings()
+        if not isinstance(values, dict):
+            raise TypeError("invalid settings")
         enabled_types = tracked_types(values)
         desired = (
-            image_roots(host.instances_list()["instances"], self.roots, enabled_types)
+            image_roots(project_instances(self.host.instances_list()), self.roots, enabled_types)
             if enabled_types
             else ()
         )
@@ -89,7 +108,7 @@ class Gallery(Handler):
         server = self.server
         if server is None or not server.running:
             if server is not None:
-                self._close_service(host)
+                self._close_service()
             token = secrets.token_urlsafe(32)
             server = HanaikadaServer(
                 data_dir=data_dir,
@@ -103,24 +122,15 @@ class Gallery(Handler):
             )
             try:
                 server.start(timeout=15)
-                if self.stopping.is_set():
-                    server.stop()
-                    return
-                service_id = host.webview_register_service(server.port)
+                with self.lock:
+                    if not self.stopping.is_set():
+                        self.server, self.token = server, token
+                        self.roots, self.overrides = desired, overrides
+                        return
+                server.stop()
             except BaseException:
                 server.stop()
                 raise
-            with self.lock:
-                stopped = self.stopping.is_set()
-                if not stopped:
-                    self.server, self.service_id, self.token = server, service_id, token
-                    self.roots, self.overrides = desired, overrides
-                    self.ready.set()
-            if stopped:
-                try:
-                    host.webview_unregister_service(service_id)
-                finally:
-                    server.stop()
             return
         if desired != self.roots:
             server.replace_image_roots(desired)
@@ -133,49 +143,53 @@ class Gallery(Handler):
                 )
             self.overrides = overrides
 
-    def frame_call(self, host, frame, method, params, context):
-        if frame != "gallery" or method != "open":
-            raise RpcError(INVALID_PARAMS, "Unknown Hanaikada frame request")
-        self.pending.set()
-        self.ready.wait(12)
+    def entry(self, scope: str | None) -> dict:
+        if not self.stopping.is_set():
+            self.pending.set()
         with self.lock:
-            if (
-                self.stopping.is_set()
-                or self.server is None
-                or not self.server.running
-                or self.service_id is None
-                or self.token is None
-            ):
-                raise RpcError(REQUEST_FAILED, "The image library is starting. Retry in a moment.")
-            # This context is supplied by the mounted host page, not by a caller argument.
+            if self.stopping.is_set() or self.server is None or not self.server.running or self.token is None:
+                return {"ready": False}
+            # Unknown or untracked scopes stay scoped (empty), never global.
             return {
-                "serviceId": self.service_id,
-                "relativePath": gallery_path(self.token, context.get("instanceId")),
+                "ready": True,
+                "url": f"http://127.0.0.1:{self.server.port}" + gallery_path(self.token, scope),
             }
 
-    def _close_service(self, host):
+    def _close_service(self):
         with self.lock:
-            server, service_id = self.server, self.service_id
-            self.server = self.service_id = self.token = None
-            self.ready.clear()
-        try:
-            if service_id is not None:
-                host.webview_unregister_service(service_id)
-        finally:
-            if server is not None:
-                server.stop()
+            server = self.server
+            self.server = self.token = None
+        if server is not None:
+            server.stop()
 
-    def deactivate(self, host):
-        self.shutdown(host)
-
-    def shutdown(self, host):
+    def shutdown(self):
         self.stopping.set()
         self.pending.set()
+        if self.events is not None:
+            self.events.join(5)
+            self.events = None
         if self.worker is not None:
-            self.worker.join(20)
-            self.worker = None
-        self._close_service(host)
+            self.worker.join(35)
+            if not self.worker.is_alive():
+                self.worker = None
+        else:
+            self._close_service()
+
+    def run(self, port: int | None = None) -> None:
+        self.start_worker()
+        try:
+            super().run(port)
+        finally:
+            self.shutdown()
+
+
+def terminate(_signum, _frame):
+    raise KeyboardInterrupt
 
 
 if __name__ == "__main__":
-    run_guest(Gallery())
+    signal.signal(signal.SIGTERM, terminate)
+    try:
+        Gallery().run()
+    except KeyboardInterrupt:
+        pass
