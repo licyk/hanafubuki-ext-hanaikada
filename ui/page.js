@@ -33,5 +33,6 @@ onBackend(({ state }) => {
   if (!active) phase = state === "failed" || state === "stopped" ? "unavailable" : "idle";
   render();
 });
+window.addEventListener("pagehide", () => { launcher.setActive(false); }, { once: true });
 render();
 ready();

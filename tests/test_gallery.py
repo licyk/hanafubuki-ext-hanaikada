@@ -39,9 +39,20 @@ def test_projection_and_manifest_match(tmp_path):
     assert pages["home"]
     assert pages["homeDescription"]["en"] and pages["homeDescription"]["zh"]
     assert pages["serviceBack"] == "origin"
-    assert panel["management"]["serviceAction"] == "open"
+    assert pages["titleBar"] is False
+    assert pages["webuiTab"] is True
+    assert panel["group"] == "resources"
+    assert panel["management"] == {
+        "serviceAction": "open",
+        "serviceControls": "none",
+        "serviceCache": "section",
+    }
+    help_text = manifest["contributes"]["settingsOverview"]["help"]
+    assert help_text.keys() == {"en", "zh"}
+    assert "0" in help_text["en"] and "0" in help_text["zh"]
     schema = json.loads((ROOT / panel["source"]).read_text(encoding="utf-8"))
     assert schema["blocks"][0]["actions"][0]["open"]["instancePage"] == pages["id"]
+    assert schema["title"]["text"] == {"en": "Images", "zh": "图像管理"}
     instances = [
         instance("a", root, "builtin:sd-webui"),
         instance("b", root, "builtin:comfyui"),

@@ -83,3 +83,24 @@ test("revoked activation never sends an open request that has not started yet", 
   launcher.setActive(false);
   await pending;
 });
+
+test("manual retry after reactivation is not blocked by a revoked response", async () => {
+  let resolve;
+  let attempts = 0;
+  const calls = [];
+  const launcher = createLauncher(
+    () => attempts++ === 0
+      ? new Promise((done) => { resolve = done; })
+      : Promise.resolve({ serviceId: "new", relativePath: "/?scope=B#/search" }),
+    async (...args) => { calls.push(args); },
+    () => {},
+  );
+  const stale = launcher.setActive(true);
+  await Promise.resolve();
+  launcher.setActive(false);
+  launcher.setActive(true);
+  await launcher.launch();
+  resolve({ serviceId: "old", relativePath: "/?scope=A#/search" });
+  await stale;
+  assert.deepEqual(calls, [["new", "/?scope=B#/search"]]);
+});

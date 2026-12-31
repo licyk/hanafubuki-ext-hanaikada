@@ -10,7 +10,7 @@ export function createLauncher(request, open, onState) {
     const current = epoch;
     const valid = () => active && current === epoch;
     onState("opening");
-    pending = Promise.resolve().then(async () => {
+    const attempt = Promise.resolve().then(async () => {
       try {
         if (!valid()) return;
         const { serviceId, relativePath } = await request();
@@ -20,15 +20,17 @@ export function createLauncher(request, open, onState) {
       } catch {
         if (valid()) onState("failed");
       } finally {
-        pending = null;
+        if (pending === attempt) pending = null;
       }
     });
-    return pending;
+    pending = attempt;
+    return attempt;
   }
   function setActive(value) {
     if (value !== active) {
       active = value;
       ++epoch;
+      pending = null;
     }
     if (!active || attempted) return;
     attempted = true;
