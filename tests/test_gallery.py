@@ -191,9 +191,12 @@ def test_backend_reconciles_instances_and_opens_real_gallery(tmp_path):
 
 def test_package_update_feed_and_fragment_encoding(tmp_path):
     assert gallery_path("a+b", "instance:1") == "/?scope=instance%3A1#/browse?root=*&token=a%2Bb"
+    import tomllib
+
+    version = tomllib.loads((ROOT / "hanafubuki-extension.toml").read_text(encoding="utf-8"))["version"]
     archive = build(tmp_path)
-    assert archive.name == "io.github.licyk.hanaikada-0.1.0.zip"
-    assert verify_assets(tmp_path, "v0.1.0") == "v0.1.0"
+    assert archive.name == f"io.github.licyk.hanaikada-{version}.zip"
+    assert verify_assets(tmp_path, f"v{version}") == f"v{version}"
     ensure_newer("v0.1.0", "")
     with pytest.raises(ValueError):
         ensure_newer("v0.1.0", "v0.1.0")

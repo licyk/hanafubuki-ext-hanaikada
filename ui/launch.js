@@ -5,7 +5,7 @@ export function createLauncher(request, open, onState) {
   function launch() {
     if (pending) return pending;
     onState("opening");
-    pending = (async () => {
+    pending = Promise.resolve().then(async () => {
       try {
         const { serviceId, relativePath } = await request();
         await open(serviceId, relativePath);
@@ -16,7 +16,7 @@ export function createLauncher(request, open, onState) {
       } finally {
         pending = null;
       }
-    })();
+    });
     return pending;
   }
   return { launch, autoOpen: () => (opened ? Promise.resolve() : launch()) };
