@@ -10,7 +10,7 @@ never photographs, videos, or other instance files.
 
 A single token-protected loopback Hanaikada server is started by the backend and
 registered with the host's native service WebView API. Its index and settings
-are stored in extension data, not in an instance. Watch interval, thumbnail
+are stored in extension data, not in an instance. Automatic tracking, per-family tracking switches, watch interval, thumbnail
 cache, background previews and trash behavior are adjustable in Settings.
 Hanaikada itself stays independent of Hanafubuki.
 

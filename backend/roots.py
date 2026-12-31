@@ -16,18 +16,34 @@ LAYOUTS = {
 }
 
 
+TYPE_SWITCHES = {
+    "builtin:sd-webui": "trackSdWebui",
+    "builtin:comfyui": "trackComfyui",
+    "builtin:invokeai": "trackInvokeai",
+}
+
+
+def tracked_types(values: dict) -> frozenset[str]:
+    if not values.get("autoTrack", True):
+        return frozenset()
+    return frozenset(key for key, switch in TYPE_SWITCHES.items() if values.get(switch, True))
+
+
 def root_id(instance_id: str, key: str = "core") -> str:
     return "instance-" + hashlib.sha256(f"{instance_id}\0{key}".encode()).hexdigest()[:32]
 
 
 def image_roots(
-    instances: list[dict[str, Any]], previous: tuple[ImageRoot, ...] = ()
+    instances: list[dict[str, Any]],
+    previous: tuple[ImageRoot, ...] = (),
+    enabled_types: frozenset[str] | None = None,
 ) -> tuple[ImageRoot, ...]:
     roots = []
     for instance in instances:
         layout = LAYOUTS.get(instance.get("type"))
         if (
             layout is None
+            or (enabled_types is not None and instance.get("type") not in enabled_types)
             or instance.get("availability", {}).get("state") != "available"
             or instance.get("lifecycle", {}).get("state") != "ready"
         ):

@@ -14,7 +14,7 @@ from main import Gallery, gallery_path
 from package import ROOT, build
 from PIL import Image
 from release import ensure_newer, verify_assets
-from roots import LAYOUTS, image_roots, root_id
+from roots import LAYOUTS, image_roots, root_id, tracked_types
 
 
 def instance(key, path, kind="builtin:comfyui", *, ready=True, available=True):
@@ -55,6 +55,10 @@ def test_projection_and_manifest_match(tmp_path):
     missing = {**instances[0], "components": {}}
     assert image_roots([missing], values)[0].id == root_id("a")
     assert image_roots([], values) == ()
+    assert tracked_types({}) == frozenset(LAYOUTS)
+    assert tracked_types({"autoTrack": False}) == frozenset()
+    selected = image_roots(instances, values, tracked_types({"trackComfyui": False}))
+    assert {root.group for root in selected} == {"a", "c"}
 
 
 def test_external_webui_outputs_have_stable_group_and_do_not_override_core(tmp_path):
@@ -163,6 +167,22 @@ def test_backend_reconciles_instances_and_opens_real_gallery(tmp_path):
             guest.notification(host, "event", {"topic": "settings"})
             eventually(lambda: client.get("/api/v1/settings").json()["index"]["watch_interval"] == 5)
             assert client.get("/api/v1/settings").json()["library"]["delete_to_trash"] is False
+            host.values["trackComfyui"] = False
+            guest.notification(host, "event", {"topic": "settings"})
+            eventually(lambda: client.get("/api/v1/library/roots").json() == [])
+            assert (b / "output" / "sample.png").exists()
+            host.values["trackComfyui"] = True
+            guest.notification(host, "event", {"topic": "settings"})
+            eventually(lambda: len(client.get("/api/v1/library/roots").json()) == 1)
+            host.values["autoTrack"] = False
+            # Explicit disabling does not wait on a successful instance snapshot.
+            host.fail_list = True
+            guest.notification(host, "event", {"topic": "settings"})
+            eventually(lambda: client.get("/api/v1/library/roots").json() == [])
+            scoped = guest.frame_call(host, "gallery", "open", {}, {"instanceId": "b"})
+            assert parse_qs(urlsplit(scoped["relativePath"]).query) == {"scope": ["b"]}
+            assert client.get("/api/v1/library/roots", params={"group": "b"}).json() == []
+            assert (b / "output" / "sample.png").exists()
     finally:
         guest.shutdown(host)
         guest.shutdown(host)

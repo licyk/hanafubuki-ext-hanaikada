@@ -1,5 +1,81 @@
 [
   {
+    "key": "autoTrack",
+    "kind": "boolean",
+    "default": true,
+    "label": {
+      "kind": "literal",
+      "text": {
+        "en": "Automatically track supported instances",
+        "zh": "自动追踪受支持的实例"
+      }
+    },
+    "help": {
+      "kind": "literal",
+      "text": {
+        "en": "Turning this off untracks every instance without deleting images.",
+        "zh": "关闭时取消所有实例的追踪，不删除任何图片。"
+      }
+    }
+  },
+  {
+    "key": "trackSdWebui",
+    "kind": "boolean",
+    "default": true,
+    "label": {
+      "kind": "literal",
+      "text": {
+        "en": "Stable Diffusion WebUI",
+        "zh": "Stable Diffusion WebUI"
+      }
+    },
+    "help": {
+      "kind": "literal",
+      "text": {
+        "en": "Track Stable Diffusion WebUI instance images.",
+        "zh": "追踪 Stable Diffusion WebUI 实例生成的图像。"
+      }
+    }
+  },
+  {
+    "key": "trackComfyui",
+    "kind": "boolean",
+    "default": true,
+    "label": {
+      "kind": "literal",
+      "text": {
+        "en": "ComfyUI",
+        "zh": "ComfyUI"
+      }
+    },
+    "help": {
+      "kind": "literal",
+      "text": {
+        "en": "Track ComfyUI instance images.",
+        "zh": "追踪 ComfyUI 实例生成的图像。"
+      }
+    }
+  },
+  {
+    "key": "trackInvokeai",
+    "kind": "boolean",
+    "default": true,
+    "label": {
+      "kind": "literal",
+      "text": {
+        "en": "InvokeAI",
+        "zh": "InvokeAI"
+      }
+    },
+    "help": {
+      "kind": "literal",
+      "text": {
+        "en": "Track InvokeAI instance images.",
+        "zh": "追踪 InvokeAI 实例生成的图像。"
+      }
+    }
+  },
+  {
     "key": "watchInterval",
     "kind": "number",
     "default": 30,

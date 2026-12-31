@@ -9,7 +9,7 @@ from urllib.parse import quote
 
 from hanafubuki_extension import INVALID_PARAMS, REQUEST_FAILED, Handler, RpcError, run_guest
 from hanaikada import HanaikadaServer, ImageRoot
-from roots import image_roots
+from roots import image_roots, tracked_types
 
 RECONCILE_INTERVAL = 30
 
@@ -75,8 +75,14 @@ class Gallery(Handler):
                     last_error = kind
 
     def reconcile(self, host, data_dir: Path):
-        desired = image_roots(host.instances_list()["instances"], self.roots)
-        overrides = settings_overrides(host.settings_get()["values"])
+        values = host.settings_get()["values"]
+        enabled_types = tracked_types(values)
+        desired = (
+            image_roots(host.instances_list()["instances"], self.roots, enabled_types)
+            if enabled_types
+            else ()
+        )
+        overrides = settings_overrides(values)
         server = self.server
         if server is None or not server.running:
             if server is not None:
