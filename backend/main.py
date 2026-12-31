@@ -89,7 +89,9 @@ class Gallery(ProtectedApp):
                 except Exception as error:  # noqa: BLE001 - retain last good snapshot and retry
                     kind = type(error).__name__
                     if kind != last_error:
-                        logging.getLogger(__name__).warning("Hanaikada synchronization failed (%s); retrying", kind)
+                        logging.getLogger(__name__).warning(
+                            "Hanaikada synchronization failed (%s); retrying", kind
+                        )
                         last_error = kind
         finally:
             self._close_service()

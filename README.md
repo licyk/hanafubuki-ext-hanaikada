@@ -1,38 +1,51 @@
 # Hanaikada for Hanafubuki
 
-Hanaikada image gallery as a Hanafubuki extension. The home entry displays the
-combined library as a persistent global WebUI tab (also available in the WebUI
-tab chooser, not the title-bar extension menu). The Images section in Resources
-embeds a focused image grid in the instance manager, ready
-for browsing and preview without choosing a folder. Switching management sections
-can resume the same view within the host's cache limits, without separate
-service action controls. Stable Diffusion WebUI, ComfyUI and InvokeAI built-in instances
-are supported; other types are ignored. The extension tracks ready, available
-records using their resolved core component paths and follows instance events
-and a periodic reconciliation. Deleting a record removes tracking only,
-never photographs, videos, or other instance files.
+Hanaikada image gallery as a native Hanafubuki extension v2. The home entry
+opens a combined image library, and **Images** in instance manager Resources
+embeds the scoped image search for Stable Diffusion WebUI, ComfyUI and InvokeAI.
+Ready and available instances are tracked via Host Bridge events and a bounded
+snapshot fallback, so removal untracks source folders without deleting images.
+The built-in application remains independent and uses a separate token-protected
+loopback server; the extension embeds it through a Vue page and section.
 
-A single token-protected loopback Hanaikada server is started by the backend and
-registered with the host's native service WebView API. Its index and settings
-are stored in extension data, not in an instance. Automatic tracking, per-family tracking switches, watch interval, thumbnail
-cache, background previews and trash behavior are adjustable in Settings.
-Hanaikada itself stays independent of Hanafubuki. This release requires
-Hanafubuki 0.4.80 or newer (below 0.5); upgrade the host before upgrading
-the extension. The previous 0.1.1 package remains available for hosts on 0.4.79.
+Settings configure automatic tracking, supported families, watch interval,
+thumbnail cache, background previews and trash behavior. Settings and storage
+remain keyed by the extension ID. The gallery's embedded application token
+only appears in its bootstrap URL fragment, distinct from host credentials.
+
+Requires **Hanafubuki 0.5.0 or newer**. For 0.4.80 use extension release 0.1.2.
+The new extension uses extension.json and native ESM; the former v1 WebUI tab
+API is not used. Persistent WebUI tabs and management caching are governed by
+the host's current v2 page/section functionality.
 
 ## Development
 
-Use the released SDK matching the minimum host and the Hanaikada version from
-requirements.txt. Tests can also use their local checkouts before publication.
+Use the released SDK matching the minimum host and the pinned app dependencies.
+Install Python requirements in the project's managed dependency directory, and
+install the JavaScript packages from the official npm registry. No backend
+dependencies are bundled into the package.
 
 ```sh
-python -m pip install -r requirements.txt hanafubuki-extension==0.4.80 pytest ruff httpx
+python -m pip install -r requirements.txt pytest ruff httpx jsonschema
+cd web
+npm ci
+npm test
+npm run build
+npm run test:bundle
+cd ..
 python -m pytest -q
 ruff check .
 ruff format --check .
-node --test tests/*.test.js
-python scripts/package.py
+python scripts/package.py --out dist/release
 ```
 
 The standard update feed is latest.json. Push a stable tag matching the
 manifest version to publish the tested archive with the release CI.
+
+## 中文
+
+花筏扩展 v2：主页打开全局图像库，实例管理的「资源 / 图像管理」打开对应
+实例的图像搜索。支持 Stable Diffusion WebUI、ComfyUI 和 InvokeAI，自动追踪
+可用且安装完成的实例。取消追踪或删除宿主记录不会删除图片。设置中可调整追踪、
+检查间隔、缩略图缓存、后台预览与手动删除到回收站选项。
+本版本要求 Hanafubuki 0.5.0 或更新版本；0.4.80 请使用扩展 0.1.2。
