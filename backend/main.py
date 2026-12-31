@@ -26,8 +26,11 @@ def settings_overrides(values: dict) -> dict:
 
 
 def gallery_path(token: str, instance_id: str | None) -> str:
-    scope = "" if instance_id is None else "?scope=" + quote(instance_id, safe="")
-    return f"/{scope}#/browse?root=*&token={quote(token, safe='')}"
+    if instance_id is None:
+        return f"/#/browse?root=*&token={quote(token, safe='')}"
+    # A scoped, unfiltered search shows the actual indexed images across every root
+    # of this instance, instead of Browse's combined list of folders.
+    return f"/?scope={quote(instance_id, safe='')}#/search?token={quote(token, safe='')}"
 
 
 class Gallery(Handler):

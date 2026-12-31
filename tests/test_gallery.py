@@ -37,6 +37,9 @@ def test_projection_and_manifest_match(tmp_path):
     panel = next(x for x in manifest["contributes"]["ui"] if x["slot"] == "management.sections")
     assert set(pages["types"]) == set(panel["types"]) == set(LAYOUTS)
     assert pages["home"]
+    assert pages["homeDescription"]["en"] and pages["homeDescription"]["zh"]
+    assert pages["serviceBack"] == "origin"
+    assert panel["management"]["serviceAction"] == "open"
     schema = json.loads((ROOT / panel["source"]).read_text(encoding="utf-8"))
     assert schema["blocks"][0]["actions"][0]["open"]["instancePage"] == pages["id"]
     instances = [
@@ -139,6 +142,7 @@ def test_backend_reconciles_instances_and_opens_real_gallery(tmp_path):
         assert entry["serviceId"] in host.services
         parsed = urlsplit(entry["relativePath"])
         assert parse_qs(parsed.query) == {"scope": ["a"]}
+        assert parsed.fragment.split("?", 1)[0] == "/search"
         token = parse_qs(parsed.fragment.split("?", 1)[1])["token"][0]
         port = host.services[entry["serviceId"]]
         base = f"http://127.0.0.1:{port}"
@@ -149,6 +153,8 @@ def test_backend_reconciles_instances_and_opens_real_gallery(tmp_path):
             assert client.get("/api/v1/library/roots", params={"group": "a"}).json()[0]["group"] == "a"
             home = guest.frame_call(host, "gallery", "open", {}, {})
             assert urlsplit(home["relativePath"]).query == ""
+            assert urlsplit(home["relativePath"]).fragment.startswith("/browse?root=*")
+            assert home["serviceId"] == entry["serviceId"]
             assert guest.server.services.index.wait_idle(10)
             assert client.post("/api/v1/search", params={"group": "a"}, json={}).json()["total"] == 1
 
@@ -190,7 +196,12 @@ def test_backend_reconciles_instances_and_opens_real_gallery(tmp_path):
 
 
 def test_package_update_feed_and_fragment_encoding(tmp_path):
-    assert gallery_path("a+b", "instance:1") == "/?scope=instance%3A1#/browse?root=*&token=a%2Bb"
+    assert gallery_path("a+b", "instance:1") == "/?scope=instance%3A1#/search?token=a%2Bb"
+    special = "中文 +&#%"
+    parsed = urlsplit(gallery_path(special, special))
+    assert parse_qs(parsed.query) == {"scope": [special]}
+    assert parse_qs(parsed.fragment.split("?", 1)[1]) == {"token": [special]}
+    assert gallery_path("abc", None) == "/#/browse?root=*&token=abc"
     import tomllib
 
     version = tomllib.loads((ROOT / "hanafubuki-extension.toml").read_text(encoding="utf-8"))["version"]

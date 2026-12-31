@@ -35,6 +35,8 @@ title = { en = "Hanaikada", zh = "花筏" }
 icon = { lucide = "images" }
 entry = "ui/index.html"
 home = true
+homeDescription = { en = "Browse and search images from your instances", zh = "浏览和搜索各实例生成的图片" }
+serviceBack = "origin"
 types = ["builtin:sd-webui", "builtin:comfyui", "builtin:invokeai"]
 requiresBackend = "placeholder"
 
@@ -42,5 +44,6 @@ requiresBackend = "placeholder"
 slot = "management.sections"
 kind = "schema"
 source = "schemas/gallery.json"
+management = { serviceAction = "open" }
 types = ["builtin:sd-webui", "builtin:comfyui", "builtin:invokeai"]
 requiresBackend = "placeholder"

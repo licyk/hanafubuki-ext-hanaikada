@@ -1,8 +1,9 @@
 # Hanaikada for Hanafubuki
 
 Hanaikada image gallery as a Hanafubuki extension. The home entry displays the
-combined library, and the Images section of each supported instance opens its
-focused library. Stable Diffusion WebUI, ComfyUI and InvokeAI built-in instances
+combined library, with one return to the home page. The Images section of each
+supported instance embeds a focused image grid in the instance manager, ready
+for browsing and preview without choosing a folder. Stable Diffusion WebUI, ComfyUI and InvokeAI built-in instances
 are supported; other types are ignored. The extension tracks ready, available
 records using their resolved core component paths and follows instance events
 and a periodic reconciliation. Deleting a record removes tracking only,
@@ -20,7 +21,7 @@ Use the released SDK matching the minimum host and the Hanaikada version from
 requirements.txt. Tests can also use their local checkouts before publication.
 
 ```sh
-python -m pip install -r requirements.txt hanafubuki-extension==0.4.78 pytest ruff
+python -m pip install -r requirements.txt hanafubuki-extension==0.4.78 pytest ruff httpx
 python -m pytest -q
 ruff check .
 ruff format --check .
