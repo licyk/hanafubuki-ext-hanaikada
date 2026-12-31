@@ -1,23 +1,37 @@
-/** Auto-open only once; retry remains an explicit operation, and concurrent opens coalesce. */
+/** A mount auto-opens at most once, even on failure. Only the user's retry may try again. */
 export function createLauncher(request, open, onState) {
   let pending = null;
-  let opened = false;
+  let active = false;
+  let attempted = false;
+  let epoch = 0;
   function launch() {
+    if (!active) return Promise.resolve();
     if (pending) return pending;
+    const current = epoch;
+    const valid = () => active && current === epoch;
     onState("opening");
     pending = Promise.resolve().then(async () => {
       try {
         const { serviceId, relativePath } = await request();
+        if (!valid()) return;
         await open(serviceId, relativePath);
-        opened = true;
-        onState("opened");
+        if (valid()) onState("opened");
       } catch {
-        onState("failed");
+        if (valid()) onState("failed");
       } finally {
         pending = null;
       }
     });
     return pending;
   }
-  return { launch, autoOpen: () => (opened ? Promise.resolve() : launch()) };
+  function setActive(value) {
+    if (value !== active) {
+      active = value;
+      ++epoch;
+    }
+    if (!active || attempted) return;
+    attempted = true;
+    return launch();
+  }
+  return { launch, setActive };
 }

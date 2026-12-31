@@ -5,13 +5,13 @@ import { createLauncher } from "../ui/launch.js";
 test("startup opens the exactly scoped native service once", async () => {
   const calls = [];
   const launcher = createLauncher(
-    async () => ({ serviceId: "service", relativePath: "/?scope=one#/browse" }),
+    async () => ({ serviceId: "service", relativePath: "/?scope=one#/search" }),
     async (...args) => { calls.push(args); },
     () => {},
   );
-  await Promise.all([launcher.autoOpen(), launcher.autoOpen()]);
-  await launcher.autoOpen();
-  assert.deepEqual(calls, [["service", "/?scope=one#/browse"]]);
+  await Promise.all([launcher.setActive(true), launcher.setActive(true)]);
+  await launcher.setActive(true);
+  assert.deepEqual(calls, [["service", "/?scope=one#/search"]]);
 });
 
 test("failed launch can be retried", async () => {
@@ -22,7 +22,7 @@ test("failed launch can be retried", async () => {
     async () => {},
     (state) => states.push(state),
   );
-  await launcher.autoOpen();
+  await launcher.setActive(true);
   await launcher.launch();
   assert.deepEqual(states, ["opening", "failed", "opening", "opened"]);
 });
@@ -35,7 +35,39 @@ test("an immediate bridge failure also releases the pending request", async () =
     async () => {},
     (state) => states.push(state),
   );
-  await launcher.autoOpen();
+  await launcher.setActive(true);
   await launcher.launch();
   assert.deepEqual(states, ["opening", "failed", "opening", "opened"]);
+});
+
+test("repeated active state after failure never retries automatically", async () => {
+  let attempts = 0;
+  const states = [];
+  const launcher = createLauncher(
+    async () => { ++attempts; throw new Error("offline"); },
+    async () => { assert.fail("must not open"); },
+    (state) => states.push(state),
+  );
+  await launcher.setActive(true);
+  await launcher.setActive(true);
+  assert.equal(attempts, 1);
+  assert.deepEqual(states, ["opening", "failed"]);
+});
+
+test("deactivation before a delayed response invalidates the opening intent", async () => {
+  const calls = [];
+  const states = [];
+  let resolve;
+  const response = new Promise((done) => { resolve = done; });
+  const launcher = createLauncher(
+    () => response,
+    async (...args) => { calls.push(args); },
+    (state) => states.push(state),
+  );
+  const pending = launcher.setActive(true);
+  launcher.setActive(false);
+  resolve({ serviceId: "old", relativePath: "/" });
+  await pending;
+  assert.deepEqual(calls, []);
+  assert.deepEqual(states, ["opening"]);
 });

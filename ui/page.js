@@ -29,8 +29,8 @@ button.onclick = () => launcher.launch();
 onLocale((locale) => { language = locale.startsWith("zh") ? "zh" : "en"; render(); });
 onBackend(({ state }) => {
   active = state === "active";
-  if (active) void launcher.autoOpen();
-  else if (state === "failed" || state === "stopped") phase = "unavailable";
+  void launcher.setActive(active);
+  if (!active) phase = state === "failed" || state === "stopped" ? "unavailable" : "idle";
   render();
 });
 render();
