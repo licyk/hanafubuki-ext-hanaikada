@@ -11,7 +11,8 @@ from urllib.parse import quote
 
 from bridge import RECONCILE_INTERVAL, ProtectedApp, project_instances, watch_events
 from hanafubuki_sdk import HostClient
-from hanaikada import HanaikadaServer, ImageRoot
+from hanaikada import ImageRoot
+from media_cookie import EmbeddedGalleryServer
 from roots import image_roots, tracked_types
 
 
@@ -35,7 +36,7 @@ def gallery_path(token: str, instance_id: str | None) -> str:
 class Gallery(ProtectedApp):
     def __init__(self, host: HostClient | None = None) -> None:
         super().__init__(host)
-        self.server: HanaikadaServer | None = None
+        self.server: EmbeddedGalleryServer | None = None
         self.token: str | None = None
         self.roots: tuple[ImageRoot, ...] = ()
         self.overrides: dict = {}
@@ -112,7 +113,7 @@ class Gallery(ProtectedApp):
             if server is not None:
                 self._close_service()
             token = secrets.token_urlsafe(32)
-            server = HanaikadaServer(
+            server = EmbeddedGalleryServer(
                 data_dir=data_dir,
                 image_roots=desired,
                 lock_image_roots=True,
@@ -154,7 +155,7 @@ class Gallery(ProtectedApp):
             # Unknown or untracked scopes stay scoped (empty), never global.
             return {
                 "ready": True,
-                "url": f"http://127.0.0.1:{self.server.port}" + gallery_path(self.token, scope),
+                "url": self.server.url + gallery_path(self.token, scope),
             }
 
     def _close_service(self):

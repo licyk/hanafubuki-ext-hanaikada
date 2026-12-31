@@ -12,6 +12,11 @@ Settings configure automatic tracking, supported families, watch interval,
 thumbnail cache, background previews and trash behavior. Settings and storage
 remain keyed by the extension ID. The gallery's embedded application token
 only appears in its bootstrap URL fragment, distinct from host credentials.
+A separate partitioned, HttpOnly cookie is issued only after a same-origin
+bearer-authenticated API request. It authorizes only same-origin read-only
+thumbnails, media and raw-chunk downloads; the regular API keeps its original
+bearer authentication. Its per-server deployment path also isolates loopback
+cookies from unrelated local services.
 
 Requires **Hanafubuki 0.5.0 or newer**. For 0.4.80 use extension release 0.1.2.
 The new extension uses extension.json and native ESM; the former v1 WebUI tab

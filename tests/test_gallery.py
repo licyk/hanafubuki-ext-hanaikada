@@ -167,11 +167,72 @@ def test_backend_reconciles_instances_and_opens_real_gallery(tmp_path):
             assert parsed.fragment.split("?", 1)[0] == "/search"
             token = parse_qs(parsed.fragment.split("?", 1)[1])["token"][0]
             assert token != mock.token
-            base = f"http://127.0.0.1:{parsed.port}"
+            assert parsed.path.startswith("/embed-")
+            base = f"http://127.0.0.1:{parsed.port}{parsed.path}"
             with httpx.Client(base_url=base, trust_env=False) as client:
                 assert client.get("/api/v1/library/roots").status_code == 401
                 client.headers["Authorization"] = f"Bearer {token}"
                 assert len(client.get("/api/v1/library/roots").json()) == 2
+                # Cross-site iframe JSON remains bearer authenticated; the
+                # dedicated media cookie is only created for that same-origin
+                # request. Simulate Chromium's subsequent cookie-only image
+                # requests here (httpx doesn't send Secure cookies on HTTP).
+                media_path = f"/api/v1/library/roots/{root_id('a')}/thumbnail"
+                media_params = {"path": "output/sample.png", "size": 64}
+                cross = client.get("/api/v1/library/roots", headers={"Sec-Fetch-Site": "cross-site"})
+                assert "set-cookie" not in cross.headers
+                authorized = client.get("/api/v1/library/roots", headers={"Sec-Fetch-Site": "same-origin"})
+                cookie = authorized.headers["Set-Cookie"]
+                assert all(flag in cookie for flag in ("HttpOnly", "Secure", "SameSite=None", "Partitioned"))
+                assert f"Path={parsed.path}api/v1/" in cookie
+                cookie_pair = cookie.split(";", 1)[0]
+                assert token not in cookie_pair and mock.token not in cookie_pair
+                with httpx.Client(base_url=base, trust_env=False) as media:
+                    assert media.get(media_path, params=media_params).status_code == 401
+                    assert (
+                        media.get(
+                            media_path,
+                            params=media_params,
+                            headers={
+                                "Cookie": cookie_pair,
+                                "Sec-Fetch-Site": "cross-site",
+                            },
+                        ).status_code
+                        == 401
+                    )
+                    same = {"Cookie": cookie_pair, "Sec-Fetch-Site": "same-origin"}
+                    response = media.get(media_path, params=media_params, headers=same)
+                    assert response.status_code == 200 and response.headers["Content-Type"].startswith(
+                        "image/"
+                    )
+                    assert response.headers["Cache-Control"] == "private, no-store"
+                    file_path = f"/api/v1/library/roots/{root_id('a')}/file"
+                    original = media.get(file_path, params={"path": "output/sample.png"}, headers=same)
+                    assert (
+                        original.status_code == 200
+                        and original.content == (a / "output" / "sample.png").read_bytes()
+                    )
+                    assert media.get("/api/v1/library/roots", headers=same).status_code == 401
+                    assert media.post("/api/v1/library/thumbnails/clear", headers=same).status_code == 401
+                    assert (
+                        media.get(
+                            media_path, params=media_params, headers={**same, "Authorization": "Bearer wrong"}
+                        ).status_code
+                        == 401
+                    )
+                    assert (
+                        media.get(
+                            media_path,
+                            params=media_params,
+                            headers={**same, "Origin": "http://localhost:1234"},
+                        ).status_code
+                        == 401
+                    )
+                    malformed = {
+                        "Cookie": cookie_pair.split("=", 1)[0] + "=wrong",
+                        "Sec-Fetch-Site": "same-origin",
+                    }
+                    assert media.get(media_path, params=media_params, headers=malformed).status_code == 401
                 assert client.get("/api/v1/library/roots", params={"group": "a"}).json()[0]["group"] == "a"
                 home = urlsplit(bridge.get("/entry").json()["url"])
                 assert not home.query and home.fragment.startswith("/browse?root=*")

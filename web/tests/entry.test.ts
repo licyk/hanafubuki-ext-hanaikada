@@ -10,8 +10,8 @@ describe("gallery entry", () => {
     expect(() => entryPath(true, "")).toThrow();
     expect(() => entryPath(true, "\u0000")).toThrow();
   });
-  const global = "http://127.0.0.1:1234/#/browse?root=*&token=test";
-  const scoped = "http://127.0.0.1:1234/?scope=test#/search?token=test";
+  const global = "http://127.0.0.1:1234/embed-abcdefghijklmnopqrstuvwx/#/browse?root=*&token=test";
+  const scoped = "http://127.0.0.1:1234/embed-abcdefghijklmnopqrstuvwx/?scope=test#/search?token=test";
   test("validate actual app's fragment bootstrap", () => {
     expect(entryUrl({ ready: false }, null)).toBeNull();
     expect(entryUrl({ ready: true, url: global }, null)).toBe(global);
@@ -25,7 +25,7 @@ describe("gallery entry", () => {
       global.replace("token=", "x="),
       global.replace("root=*", "root=test"),
       global + "&token=two",
-      "http://127.0.0.1:1234/?token=test#/browse?root=*",
+      "http://127.0.0.1:1234/embed-abcdefghijklmnopqrstuvwx/?token=test#/browse?root=*",
       scoped,
     ]) expect(() => entryUrl({ ready: true, url }, null)).toThrow();
     expect(() => entryUrl({ ready: true, url: global }, "test")).toThrow();
