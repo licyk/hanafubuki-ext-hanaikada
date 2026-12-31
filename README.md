@@ -13,7 +13,9 @@ A single token-protected loopback Hanaikada server is started by the backend and
 registered with the host's native service WebView API. Its index and settings
 are stored in extension data, not in an instance. Automatic tracking, per-family tracking switches, watch interval, thumbnail
 cache, background previews and trash behavior are adjustable in Settings.
-Hanaikada itself stays independent of Hanafubuki.
+Hanaikada itself stays independent of Hanafubuki. This release requires
+Hanafubuki 0.4.79 or newer (below 0.5); upgrade the host before upgrading
+the extension. The previous 0.1.0 package remains available for older hosts.
 
 ## Development
 
@@ -21,7 +23,7 @@ Use the released SDK matching the minimum host and the Hanaikada version from
 requirements.txt. Tests can also use their local checkouts before publication.
 
 ```sh
-python -m pip install -r requirements.txt hanafubuki-extension==0.4.78 pytest ruff httpx
+python -m pip install -r requirements.txt hanafubuki-extension==0.4.79 pytest ruff httpx
 python -m pytest -q
 ruff check .
 ruff format --check .
