@@ -18,6 +18,7 @@ def test_package_and_official_manifest_schema(tmp_path):
     )
     jsonschema.Draft202012Validator(schema).validate(manifest)
     assert manifest["engines"]["hanafubuki"] == ">=0.5.4"
+    assert manifest["version"] == "0.3.1"
     assert manifest["backend"]["runtime"] == "python"
     archive = build(tmp_path)
     assert archive.name == f"io.github.licyk.hanaikada-{manifest['version']}.zip"
@@ -27,6 +28,6 @@ def test_package_and_official_manifest_schema(tmp_path):
         assert "backend/roots.py" in bundle.namelist()
         assert "dist/index.js" in bundle.namelist()
         assert not any(name.startswith(("ui/", "schemas/", "web/")) for name in bundle.namelist())
-    ensure_newer("v0.2.0", "v0.1.2")
+    ensure_newer("v0.3.1", "v0.3.0")
     with pytest.raises(ValueError):
-        ensure_newer("v0.2.0", "v0.2.0")
+        ensure_newer("v0.3.1", "v0.3.1")

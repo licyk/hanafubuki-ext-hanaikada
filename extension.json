@@ -2,7 +2,7 @@
   "$schema": "./web/node_modules/@hanafubuki/extension-sdk/schemas/extension.schema.json",
   "id": "io.github.licyk.hanaikada",
   "name": {"en": "Hanaikada", "zh": "花筏"},
-  "version": "0.3.0",
+  "version": "0.3.1",
   "author": "licyk",
   "license": "GPL-3.0-only",
   "description": {
