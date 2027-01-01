@@ -18,10 +18,10 @@ thumbnails, media and raw-chunk downloads; the regular API keeps its original
 bearer authentication. Its per-server deployment path also isolates loopback
 cookies from unrelated local services.
 
-Requires **Hanafubuki 0.5.0 or newer**. For 0.4.80 use extension release 0.1.2.
+Requires **Hanafubuki 0.5.3 or newer**. For 0.4.80 use extension release 0.1.2.
 The new extension uses extension.json and native ESM; the former v1 WebUI tab
-API is not used. Persistent WebUI tabs and management caching are governed by
-the host's current v2 page/section functionality.
+API is not used. The global view registers a persistent WebUI tab (including the host tab
+menu); instance resource sections use the host-managed scoped component cache.
 
 ## Development
 
@@ -53,4 +53,4 @@ manifest version to publish the tested archive with the release CI.
 实例的图像搜索。支持 Stable Diffusion WebUI、ComfyUI 和 InvokeAI，自动追踪
 可用且安装完成的实例。取消追踪或删除宿主记录不会删除图片。设置中可调整追踪、
 检查间隔、缩略图缓存、后台预览与手动删除到回收站选项。
-本版本要求 Hanafubuki 0.5.0 或更新版本；0.4.80 请使用扩展 0.1.2。
+本版本要求 Hanafubuki 0.5.3 或更新版本；0.4.80 请使用扩展 0.1.2。

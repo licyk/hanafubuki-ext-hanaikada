@@ -17,7 +17,7 @@ def test_package_and_official_manifest_schema(tmp_path):
         )
     )
     jsonschema.Draft202012Validator(schema).validate(manifest)
-    assert manifest["engines"]["hanafubuki"] == ">=0.5.0"
+    assert manifest["engines"]["hanafubuki"] == ">=0.5.3"
     assert manifest["backend"]["runtime"] == "python"
     archive = build(tmp_path)
     assert archive.name == f"io.github.licyk.hanaikada-{manifest['version']}.zip"
