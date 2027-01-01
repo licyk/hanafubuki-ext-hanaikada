@@ -234,6 +234,32 @@ def test_backend_reconciles_instances_and_opens_real_gallery(tmp_path):
                     }
                     assert media.get(media_path, params=media_params, headers=malformed).status_code == 401
                 assert client.get("/api/v1/library/roots", params={"group": "a"}).json()[0]["group"] == "a"
+                meta = client.get("/api/v1/app/meta").json()
+                assert "http://tauri.localhost" in meta["host_origins"]
+                assert "tauri://localhost" in meta["host_origins"]
+                img_resp = bridge.post(
+                    "/image-data",
+                    json={"rootId": root_id("a"), "path": "output/sample.png"},
+                )
+                assert img_resp.status_code == 200
+                img_body = img_resp.json()
+                assert img_body["name"] == "sample.png"
+                assert img_body["mime"] == "image/png"
+                import base64
+
+                assert base64.b64decode(img_body["base64"]) == (a / "output" / "sample.png").read_bytes()
+                assert bridge.post(
+                    "/image-data",
+                    json={"rootId": root_id("a"), "path": "../../outside.png"},
+                ).status_code in (400, 404)
+                assert (
+                    bridge.post(
+                        "/image-data",
+                        json={"rootId": root_id("a"), "path": "output/missing.png"},
+                    ).status_code
+                    == 404
+                )
+                assert bridge.post("/image-data", json={"rootId": root_id("a")}).status_code == 400
                 home = urlsplit(bridge.get("/entry").json()["url"])
                 assert not home.query and home.fragment.startswith("/browse?root=*")
                 assert home.port == parsed.port

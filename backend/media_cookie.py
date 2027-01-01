@@ -97,7 +97,7 @@ class EmbeddedMediaCookie:
 
 
 class EmbeddedGalleryServer(HanaikadaServer):
-    """Pinned app 0.1.19's embedding hook; no edits to independent Hanaikada."""
+    """Pinned app 0.1.20's embedding hook with partitioned cross-site media cookie."""
 
     def __init__(self, *, access_token: str, **kwargs):
         self._media_access_token = access_token

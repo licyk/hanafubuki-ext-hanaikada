@@ -7,7 +7,7 @@ import { strings, useLocale } from "./locale";
 import preferences from "./preferences.json";
 
 const props = defineProps<{ api: ExtensionApi }>();
-const lang = useLocale();
+const lang = useLocale(props.api);
 const t = computed(() => strings[lang.value]);
 const values = ref<Record<string, unknown>>({});
 const drafts = ref<Record<string, string | number | null>>({});

@@ -139,23 +139,33 @@ class ProtectedApp(ExtensionApp):
             def do_POST(self) -> None:
                 if not self.authorized():
                     return
-                # A reconciliation request only invalidates the snapshot. No
-                # caller-supplied payload may override authoritative settings.
                 parsed = urlsplit(self.path)
-                if parsed.path != "/reconcile" or parsed.query:
+                if parsed.query or parsed.path not in ("/reconcile", "/image-data"):
                     self._send_json(404, {"error": "route not found"})
                     return
                 try:
                     length = int(self.headers.get("Content-Length", "0"))
                     if not 0 <= length <= 4096:
                         raise ValueError("invalid length")
+                    raw_body = b""
                     if length:
                         self.connection.settimeout(3)
-                        self.rfile.read(length)
+                        raw_body = self.rfile.read(length)
+                    payload = {}
+                    if parsed.path == "/image-data":
+                        decoded = json.loads(raw_body.decode("utf-8")) if raw_body else {}
+                        if not isinstance(decoded, dict):
+                            raise ValueError("invalid payload")
+                        payload = decoded
                     fn = app._routes[("POST", parsed.path)]
-                    self._send_json(200, fn({}, app.host))
+                    self._send_json(200, fn(payload, app.host))
+                except ValueError:
+                    self._send_json(400, {"error": "invalid request"})
+                except FileNotFoundError:
+                    self._send_json(404, {"error": "image not found"})
                 except Exception:  # noqa: BLE001
-                    self._send_json(400, {"error": "invalid reconciliation request"})
+                    logging.getLogger(__name__).warning("Extension POST handler failed")
+                    self._send_json(503, {"error": "temporarily unavailable"})
 
         server.RequestHandlerClass = Handler
         return server

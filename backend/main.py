@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import base64
 import logging
+import mimetypes
 import secrets
 import signal
 import threading
@@ -14,6 +16,17 @@ from hanafubuki_sdk import HostClient
 from hanaikada import ImageRoot
 from media_cookie import EmbeddedGalleryServer
 from roots import image_roots, tracked_types
+
+# Trusted Hanafubuki Tauri shell origins allowed to speak the Hanaikada
+# postMessage host bridge protocol across the loopback iframe boundary.
+HOST_ORIGINS = (
+    "http://tauri.localhost",
+    "https://tauri.localhost",
+    "tauri://localhost",
+    "http://localhost:1420",
+    "http://127.0.0.1:1420",
+)
+MAX_IMAGE_TRANSFER_BYTES = 32 * 1024 * 1024
 
 
 def settings_overrides(values: dict) -> dict:
@@ -62,6 +75,20 @@ class Gallery(ProtectedApp):
         def reconcile(_payload: dict, _host: HostClient) -> dict:
             self.pending.set()
             return {"ok": True}
+
+        @self.route("/image-data")
+        def image_data(payload: dict, _host: HostClient) -> dict:
+            root_id = payload.get("rootId")
+            rel_path = payload.get("path")
+            if (
+                set(payload) - {"rootId", "path"}
+                or not isinstance(root_id, str)
+                or not root_id
+                or not isinstance(rel_path, str)
+                or not rel_path
+            ):
+                raise ValueError("invalid image request")
+            return self.read_image_data(root_id, rel_path)
 
     def start_worker(self):
         data_dir = Path(self.host.data_dir) / "gallery"
@@ -122,6 +149,7 @@ class Gallery(ProtectedApp):
                 port=0,
                 access_token=token,
                 settings=overrides,
+                host_origins=HOST_ORIGINS,
             )
             try:
                 server.start(timeout=15)
@@ -145,6 +173,31 @@ class Gallery(ProtectedApp):
                     overrides["thumbnails"]["cache_max_mb"] * 1024 * 1024
                 )
             self.overrides = overrides
+
+    def read_image_data(self, root_id: str, rel_path: str) -> dict:
+        with self.lock:
+            server = self.server
+            if self.stopping.is_set() or server is None or not server.running or server.services is None:
+                raise RuntimeError("gallery unavailable")
+            library = server.services.library
+        try:
+            target = library.file_path(root_id, rel_path)
+        except Exception as exc:
+            status = getattr(exc, "http_status", None)
+            if status == 404:
+                raise FileNotFoundError("image not found") from exc
+            if status == 400:
+                raise ValueError("invalid image path") from exc
+            raise
+        size = target.stat().st_size
+        if size > MAX_IMAGE_TRANSFER_BYTES:
+            raise ValueError("image exceeds transfer limit")
+        mime, _ = mimetypes.guess_type(target.name)
+        return {
+            "name": target.name,
+            "mime": mime or "application/octet-stream",
+            "base64": base64.b64encode(target.read_bytes()).decode("ascii"),
+        }
 
     def entry(self, scope: str | None) -> dict:
         if not self.stopping.is_set():

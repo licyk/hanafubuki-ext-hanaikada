@@ -1,5 +1,11 @@
 import type { ExtensionApi } from "@hanafubuki/extension-sdk";
 
+export interface ImageDataPayload {
+  name: string;
+  mime: string;
+  base64: string;
+}
+
 /** Authentication is only sent to the supervised loopback backend. */
 export function loopback(input: string): URL {
   const url = new URL(input);
@@ -8,21 +14,53 @@ export function loopback(input: string): URL {
   return url;
 }
 
-export async function backendJson(api: ExtensionApi, path: string, method: "GET" | "POST", signal?: AbortSignal): Promise<unknown> {
+export async function backendJson(
+  api: ExtensionApi,
+  path: string,
+  method: "GET" | "POST",
+  signal?: AbortSignal,
+  body?: Record<string, unknown>,
+): Promise<unknown> {
   const base = loopback(api.backend.url ?? "");
-  if (base.pathname !== "/" || base.search || base.hash || !/^\/(entry|reconcile)(\?|$)/.test(path))
+  if (base.pathname !== "/" || base.search || base.hash || !/^\/(entry|reconcile|image-data)(\?|$)/.test(path))
     throw Error("Invalid service request");
   const token = api.meta.host?.bridgeToken;
   if (!token) throw Error("Missing host authentication");
+  const headers: Record<string, string> = { Authorization: "Bearer " + token };
+  let encodedBody: string | undefined;
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    encodedBody = JSON.stringify(body);
+  }
   const response = await api.backend.fetch(path, {
     method,
-    headers: { Authorization: "Bearer " + token },
+    headers,
+    body: encodedBody,
     redirect: "error",
     cache: "no-store",
     signal,
   });
   if (!response.ok) throw Error("Service unavailable");
   return response.json();
+}
+
+export async function fetchImageData(
+  api: ExtensionApi,
+  rootId: string,
+  path: string,
+  signal?: AbortSignal,
+): Promise<ImageDataPayload> {
+  const raw = await backendJson(api, "/image-data", "POST", signal, { rootId, path });
+  if (
+    !raw ||
+    typeof raw !== "object" ||
+    typeof (raw as ImageDataPayload).name !== "string" ||
+    typeof (raw as ImageDataPayload).mime !== "string" ||
+    typeof (raw as ImageDataPayload).base64 !== "string"
+  ) {
+    throw Error("Invalid image data response");
+  }
+  return raw as ImageDataPayload;
 }
 
 /** Accept only the known local app, a fragment credential and exact scope. */
